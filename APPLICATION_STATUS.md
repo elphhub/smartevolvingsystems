@@ -145,8 +145,8 @@ curl -X GET https://api.github.com/user \
    ```bash
    # Edit backend/.env
    nano backend/.env
-   # Find: AI_API_KEY=sk-proj-REMOVED
-   # Replace with your real OpenAI key
+   # Find: AI_API_KEY=sk-proj-xxxxxxxxxxxxxxxxxxxx
+   # Replace with your real OpenAI key from https://platform.openai.com/account/api-keys
    ```
 
 2. **Add GitHub Token**
