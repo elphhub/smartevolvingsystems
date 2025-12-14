@@ -1,0 +1,15 @@
+node_modules/
+*.log
+.env
+.env.local
+dist/
+build/
+.vscode/
+.idea/
+*.pid
+*.zip
+test_django_project/
+tmp_sample_project/
+backend/projects/
+backend/src/models/*.db
+.DS_Store
