@@ -28,8 +28,20 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
     try {
       const localPath = await storage.saveZip(req.file.buffer, project._id);
       project.localPath = localPath;
-      project.status = 'ready';
+      project.status = 'queued';
       await project.save();
+      
+      // Trigger analysis pipeline asynchronously
+      setImmediate(async () => {
+        try {
+          console.info(`[PROJECTS] Starting analysis pipeline for project ${project._id}`);
+          await runAnalysisPipeline(project, req.app.locals);
+        } catch (pipelineErr) {
+          console.error(`[PROJECTS] Pipeline error for ${project._id}:`, pipelineErr.message);
+          project.status = 'error';
+          await project.save();
+        }
+      });
     } catch (e) {
       console.error('zip extraction failed', e);
       project.status = 'error';
@@ -242,8 +254,21 @@ router.post('/clone', async (req, res, next) => {
       console.info(`[PROJECTS] Cloning repo ${repoUrl} into project ${project._id}`);
       const localPath = await storage.cloneRepo(repoUrl, project._id);
       project.localPath = localPath;
-      project.status = 'ready';
+      project.status = 'queued';
       await project.save();
+      
+      // Trigger analysis pipeline asynchronously
+      setImmediate(async () => {
+        try {
+          console.info(`[PROJECTS] Starting analysis pipeline for project ${project._id}`);
+          await runAnalysisPipeline(project, req.app.locals);
+        } catch (pipelineErr) {
+          console.error(`[PROJECTS] Pipeline error for ${project._id}:`, pipelineErr.message);
+          project.status = 'error';
+          await project.save();
+        }
+      });
+      
       return res.json(project);
     } catch (e) {
       console.error('git clone failed', e);
@@ -373,6 +398,34 @@ router.get('/:id/github-push/status', async (req, res, next) => {
       pushConfig: project.pushConfig || {},
       pushResult: project.pushResult || { status: 'pending', message: 'Not yet pushed' }
     });
+  } catch (err) { next(err); }
+});
+
+// Manual trigger for analysis pipeline (useful for stuck projects)
+router.post('/:id/analyze', async (req, res, next) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'not found' });
+    if (!project.localPath) return res.status(400).json({ error: 'project has no localPath' });
+    
+    console.info(`[PROJECTS] Manual analyze triggered for project ${project._id}`);
+    project.status = 'queued';
+    project.agentsStatus = new Map();
+    await project.save();
+    
+    // Trigger analysis pipeline asynchronously
+    setImmediate(async () => {
+      try {
+        console.info(`[PROJECTS] Starting analysis pipeline for project ${project._id}`);
+        await runAnalysisPipeline(project, req.app.locals);
+      } catch (pipelineErr) {
+        console.error(`[PROJECTS] Pipeline error for ${project._id}:`, pipelineErr.message);
+        project.status = 'error';
+        await project.save();
+      }
+    });
+    
+    res.json({ ok: true, message: 'Analysis pipeline triggered', project });
   } catch (err) { next(err); }
 });
 
