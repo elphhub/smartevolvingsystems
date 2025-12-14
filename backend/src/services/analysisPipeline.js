@@ -11,6 +11,7 @@ const agent8 = require('./agents/agent8_codeModifier');
 const agent9 = require('./agents/agent9_reviewer');
 const FeedbackInsight = require('../models/FeedbackInsight');
 const llm = require('./llm');
+const { pushImprovementsToGitHub } = require('./github');
 
 function publishEvent(appLocals, projectId, payload) {
   try {
@@ -117,10 +118,36 @@ async function runAnalysisPipeline(project, appLocals) {
   };
 
   project.report = summaryReport;
+  project.report = summaryReport;
   project.status = 'analyzed';
   await project.save();
   publishEvent(appLocals, project._id, { type: 'report', report: summaryReport });
   console.info(`[PIPELINE] Analysis complete for project ${project._id} report overallScore=${summaryReport.overallScore}`);
+
+  // Try to push improvements back to GitHub if configured
+  if (codeMod.applied && codeMod.diff && codeMod.diff.length > 0 && project.pushConfig && project.pushConfig.enabled) {
+    console.info(`[PIPELINE] Pushing improvements to GitHub`);
+    try {
+      const pushResult = await pushImprovementsToGitHub(project, project.localPath, codeMod.diff);
+      project.pushResult = {
+        status: pushResult.success ? 'success' : 'failed',
+        message: pushResult.message,
+        pushUrl: pushResult.pushUrl,
+        timestamp: new Date()
+      };
+      await project.save();
+      publishEvent(appLocals, project._id, { type: 'github_push', result: project.pushResult });
+      console.info(`[PIPELINE] GitHub push result: ${pushResult.message}`);
+    } catch (e) {
+      console.error(`[PIPELINE] GitHub push error: ${e.message}`);
+      project.pushResult = {
+        status: 'failed',
+        message: e.message,
+        timestamp: new Date()
+      };
+      await project.save();
+    }
+  }
 
   // persist a light FeedbackInsight to the DB for the project
   await FeedbackInsight.create({ projectId: project._id, issue: 'Pipeline completed', priority: 'Low', suggestion: 'See report' });

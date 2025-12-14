@@ -324,4 +324,58 @@ router.post('/:id/updates/apply', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// Configure GitHub push for a project
+router.post('/:id/github-push/enable', async (req, res, next) => {
+  const { repoUrl, gitHubToken, branch, createPullRequest, prTitle } = req.body;
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'not found' });
+    
+    if (!repoUrl || !gitHubToken) {
+      return res.status(400).json({ error: 'repoUrl and gitHubToken required' });
+    }
+
+    project.pushConfig = {
+      enabled: true,
+      repoUrl,
+      gitHubToken,
+      branch: branch || 'main',
+      createPullRequest: createPullRequest !== false,
+      prTitle: prTitle || 'AI-Powered Code Improvements'
+    };
+
+    await project.save();
+    console.info(`[PROJECTS] GitHub push enabled for project ${project._id}`);
+    res.json({ ok: true, message: 'GitHub push enabled', pushConfig: { repoUrl, branch: project.pushConfig.branch, createPullRequest: project.pushConfig.createPullRequest } });
+  } catch (err) { next(err); }
+});
+
+// Disable GitHub push for a project
+router.post('/:id/github-push/disable', async (req, res, next) => {
+  try {
+    const project = await Project.findById(req.params.id);
+    if (!project) return res.status(404).json({ error: 'not found' });
+    
+    project.pushConfig = { enabled: false };
+    await project.save();
+    
+    res.json({ ok: true, message: 'GitHub push disabled' });
+  } catch (err) { next(err); }
+});
+
+// Get GitHub push status
+router.get('/:id/github-push/status', async (req, res, next) => {
+  try {
+    const project = await Project.findById(req.params.id).lean();
+    if (!project) return res.status(404).json({ error: 'not found' });
+    
+    res.json({
+      pushConfig: project.pushConfig || {},
+      pushResult: project.pushResult || { status: 'pending', message: 'Not yet pushed' }
+    });
+  } catch (err) { next(err); }
+});
+
 module.exports = router;
+
+
