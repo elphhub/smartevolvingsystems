@@ -57,14 +57,13 @@ async function runAnalysisPipeline(project, appLocals) {
   await project.save();
   publishEvent(appLocals, project._id, { type: 'agent', agent: 4, status: project.agentsStatus.get('4') });
 
-  // collect any recent telemetry if available
-  const recentTelemetry = [];
-  const feedbackSummary = await agent5.run(recentTelemetry);
+  // collect any recent telemetry for this project
+  const feedbackSummary = await agent5.run(project._id);
   project.agentsStatus.set('5', 'completed');
   await project.save();
   publishEvent(appLocals, project._id, { type: 'agent', agent: 5, status: 'completed', feedbackSummary });
 
-  const feedbackInsights = await agent6.run(recentTelemetry);
+  const feedbackInsights = await agent6.run(feedbackSummary);
   project.agentsStatus.set('6', 'completed');
   await project.save();
   publishEvent(appLocals, project._id, { type: 'agent', agent: 6, status: 'completed', feedbackInsights });
@@ -75,7 +74,7 @@ async function runAnalysisPipeline(project, appLocals) {
   await project.save();
   publishEvent(appLocals, project._id, { type: 'agent', agent: 7, status: 'completed', plan });
 
-  const codeMod = await agent8.run({ plan });
+  const codeMod = await agent8.run({ plan, intake });
   project.agentsStatus.set('8', codeMod.applied ? 'completed' : 'manual_review');
   if (codeMod.diff) project.diffs = (project.diffs || []).concat(codeMod.diff.map((d) => ({ summary: d }))); 
   await project.save();
