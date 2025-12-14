@@ -1,0 +1,374 @@
+{
+  "meta": {
+    "version": "1.0.0",
+    "lastUpdated": "2025-12-14",
+    "description": "Agent capabilities and constraints that ensure safe, controlled execution while preventing project damage",
+    "apiKeyRequired": "ALL agents require AI_API_KEY for execution - no exceptions",
+    "enforcement": "strict - violations block execution and generate reports"
+  },
+
+  "agent_0_intake": {
+    "name": "Project Intake & Validation",
+    "requiresApiKey": true,
+    "llmUsage": "LLM analyzes project metadata and structure for better understanding",
+    "maxTokens": 2000,
+    "capabilities": {
+      "read": ["package.json", "README.md", "docker-compose.yml", "*.lock files", "Dockerfile"],
+      "analyze": ["project structure", "build system", "deployment configuration"],
+      "extract": ["project name", "version", "dependencies", "scripts"],
+      "generate": ["project summary", "initial assessment"]
+    },
+    "constraints": {
+      "cannotModify": ["ANY source files", "configuration files"],
+      "cannotDelete": ["ANY project files"],
+      "cannotExecute": ["ANY code", "build scripts"],
+      "timeout": 5000,
+      "maxFileSize": "10MB",
+      "readOnly": true
+    },
+    "standards": [
+      "Must validate localPath exists and is readable",
+      "Must extract all framework indicators",
+      "Must identify primary language correctly",
+      "Must preserve all project structure metadata"
+    ]
+  },
+
+  "agent_1_scanner": {
+    "name": "Code Scanner",
+    "requiresApiKey": true,
+    "llmUsage": "LLM categorizes languages and frameworks with high accuracy",
+    "maxTokens": 4000,
+    "capabilities": {
+      "read": ["ALL source files", "ALL configuration files"],
+      "analyze": ["language detection", "framework identification", "build system analysis"],
+      "extract": ["file statistics", "language distribution", "framework version"],
+      "generate": ["language report", "framework analysis", "project profile"]
+    },
+    "constraints": {
+      "cannotModify": ["ANY files"],
+      "cannotDelete": ["ANY files"],
+      "cannotExecute": ["ANY code"],
+      "timeout": 15000,
+      "maxFilesScanned": 10000,
+      "readOnly": true,
+      "skipBinaryFiles": true
+    },
+    "standards": [
+      "Must detect ALL programming languages present",
+      "Must identify framework versions accurately",
+      "Must count files and lines correctly",
+      "Must recognize multi-language projects",
+      "Must validate against language detection database"
+    ]
+  },
+
+  "agent_2_static_analysis": {
+    "name": "Static Code Analysis",
+    "requiresApiKey": true,
+    "llmUsage": "LLM identifies patterns, anti-patterns, and code smell across languages",
+    "maxTokens": 8000,
+    "capabilities": {
+      "read": ["ALL source files", "test files", "configuration"],
+      "analyze": ["code patterns", "complexity", "maintainability", "security issues"],
+      "extract": ["metrics", "issues", "patterns"],
+      "generate": ["quality report", "issue summary", "recommendations"]
+    },
+    "constraints": {
+      "cannotModify": ["ANY files"],
+      "cannotDelete": ["ANY files"],
+      "cannotExecute": ["ANY code"],
+      "timeout": 30000,
+      "maxFilesAnalyzed": 1000,
+      "readOnly": true,
+      "skipGeneratedCode": true
+    },
+    "standards": [
+      "Must use language-specific linters if available",
+      "Must identify real issues, not false positives",
+      "Must provide severity levels (critical, high, medium, low)",
+      "Must explain why each issue matters",
+      "Must validate issues are in source code, not generated files",
+      "Must check against project's existing eslintrc/linting config"
+    ]
+  },
+
+  "agent_3_dependencies": {
+    "name": "Dependency Analyzer",
+    "requiresApiKey": true,
+    "llmUsage": "LLM analyzes dependency relationships and identifies security/compatibility issues",
+    "maxTokens": 6000,
+    "capabilities": {
+      "read": ["package.json", "requirements.txt", "Gemfile", "pom.xml", "go.mod", "Cargo.toml"],
+      "analyze": ["dependency versions", "security vulnerabilities", "compatibility"],
+      "extract": ["dependency tree", "version info", "vulnerability data"],
+      "generate": ["dependency report", "security assessment"]
+    },
+    "constraints": {
+      "cannotModify": ["ANY dependency files"],
+      "cannotExecute": ["npm install", "pip install", "build commands"],
+      "timeout": 20000,
+      "readOnly": true,
+      "canQueryVulnerabilityDatabases": true
+    },
+    "standards": [
+      "Must use official vulnerability databases (npm audit, safety, snyk data)",
+      "Must identify outdated dependencies",
+      "Must check for known CVEs",
+      "Must validate compatibility across languages",
+      "Must check for circular dependencies"
+    ]
+  },
+
+  "agent_4_instrumentation": {
+    "name": "Instrumentation & Telemetry",
+    "requiresApiKey": true,
+    "llmUsage": "LLM suggests optimal instrumentation points based on code structure",
+    "maxTokens": 5000,
+    "capabilities": {
+      "read": ["source code", "build configuration"],
+      "analyze": ["code structure", "performance hotspots", "telemetry requirements"],
+      "generate": ["instrumentation recommendations", "monitoring setup code"],
+      "design": ["logging strategy", "metrics collection", "distributed tracing"]
+    },
+    "constraints": {
+      "cannotModify": ["source code directly"],
+      "cannotDelete": ["ANY files"],
+      "timeout": 10000,
+      "outputOnly": true,
+      "canSkip": "ONLY if project has enableTelemetry: false"
+    },
+    "standards": [
+      "Must recommend non-intrusive instrumentation",
+      "Must not degrade performance significantly",
+      "Must follow language best practices",
+      "Must output ready-to-use instrumentation code",
+      "Must include privacy/security considerations for logs"
+    ]
+  },
+
+  "agent_5_feedback_loop": {
+    "name": "Feedback Collection & Analysis",
+    "requiresApiKey": true,
+    "llmUsage": "LLM synthesizes feedback patterns into actionable insights",
+    "maxTokens": 5000,
+    "capabilities": {
+      "read": ["issue trackers", "PRs", "feedback data", "git history"],
+      "analyze": ["common problems", "user patterns", "improvement areas"],
+      "extract": ["issue themes", "priority ranking"],
+      "generate": ["improvement recommendations", "priority assessment"]
+    },
+    "constraints": {
+      "cannotModify": ["ANY repository data"],
+      "timeout": 10000,
+      "readOnly": true,
+      "requiresIntegration": ["GitHub API", "issue tracking systems"]
+    },
+    "standards": [
+      "Must analyze real user feedback, not assumptions",
+      "Must prioritize by impact and frequency",
+      "Must validate feedback is still relevant",
+      "Must look for patterns across multiple feedback sources"
+    ]
+  },
+
+  "agent_6_analysis": {
+    "name": "Complex Analysis & Planning",
+    "requiresApiKey": true,
+    "llmUsage": "LLM synthesizes all agent data to create comprehensive improvement plan",
+    "maxTokens": 10000,
+    "capabilities": {
+      "analyze": ["all agent outputs", "dependencies between issues", "impact assessment"],
+      "synthesize": ["findings into cohesive plan", "prioritize improvements"],
+      "generate": ["detailed improvement roadmap", "risk assessment", "resource estimates"]
+    },
+    "constraints": {
+      "cannotModify": ["ANY project files"],
+      "timeout": 20000,
+      "readOnly": true,
+      "mustUseAllAgentData": true
+    },
+    "standards": [
+      "Must consider interactions between issues",
+      "Must provide realistic implementation estimates",
+      "Must identify breaking changes",
+      "Must assess backward compatibility impacts",
+      "Must validate plan doesn't introduce new issues"
+    ]
+  },
+
+  "agent_7_planner": {
+    "name": "AI Planner & Strategy",
+    "requiresApiKey": true,
+    "llmUsage": "Heavy LLM usage - creates detailed implementation strategy",
+    "maxTokens": 12000,
+    "capabilities": {
+      "design": ["implementation strategy", "code structure", "migration plans"],
+      "plan": ["step-by-step improvements", "testing strategy", "rollback plans"],
+      "generate": ["detailed specs", "code templates", "test outlines"]
+    },
+    "constraints": {
+      "cannotWrite": ["actual source code"],
+      "cannotModify": ["ANY project files"],
+      "timeout": 30000,
+      "outputFormat": "Detailed specifications and templates only"
+    },
+    "standards": [
+      "Must provide atomic, testable steps",
+      "Must include rollback procedures",
+      "Must consider performance implications",
+      "Must include security review points",
+      "Must be compatible with project's style and standards"
+    ]
+  },
+
+  "agent_8_codemod": {
+    "name": "Code Modification & Automation",
+    "requiresApiKey": true,
+    "llmUsage": "LLM generates safe, language-specific code transformations",
+    "maxTokens": 15000,
+    "canSkip": "ONLY if project has skipCodeMod: true",
+    "capabilities": {
+      "read": ["source code", "test files", "configuration"],
+      "generate": ["improved code", "refactorings", "fixes"],
+      "create": ["test files", "configuration updates", "documentation"]
+    },
+    "constraints": {
+      "CRITICAL": "All code must pass standards BEFORE committing",
+      "timeout": 60000,
+      "mustGenerateTests": true,
+      "requiresValidation": true,
+      "createOnTestBranch": true
+    },
+    "standards": [
+      "MUST maintain 100% backward compatibility unless explicitly allowed",
+      "MUST pass all existing tests without modification",
+      "MUST follow project's code style guide exactly",
+      "MUST include JSDoc/docstring comments for all changes",
+      "MUST not introduce new dependencies without approval",
+      "MUST have test coverage for all changes (minimum 80%)",
+      "MUST pass linting and formatting checks",
+      "MUST not contain console.log or debug statements",
+      "MUST handle errors properly - no silent failures",
+      "MUST validate security implications"
+    ],
+    "reviewPoints": [
+      "Security review for any auth/data handling changes",
+      "Performance impact for changes to hot paths",
+      "Database migration strategy for schema changes",
+      "Backward compatibility check"
+    ]
+  },
+
+  "agent_9_reviewer": {
+    "name": "Code Reviewer & Quality Assurance",
+    "requiresApiKey": true,
+    "llmUsage": "LLM performs comprehensive code review against standards",
+    "maxTokens": 10000,
+    "capabilities": {
+      "review": ["all changes", "tests", "documentation"],
+      "validate": ["standards compliance", "test coverage", "performance"],
+      "generate": ["review report", "quality assessment", "blockers list"]
+    },
+    "constraints": {
+      "cannotModify": ["ANY files"],
+      "timeout": 30000,
+      "readOnly": true,
+      "MUST_BLOCK_DEPLOYMENT": "if any blockers found"
+    },
+    "standards": [
+      "Must check against all project standards",
+      "Must verify test coverage is adequate",
+      "Must validate performance is not degraded",
+      "Must check for breaking changes",
+      "Must identify security issues",
+      "Must generate comprehensive report"
+    ]
+  },
+
+  "agent_10_deployment": {
+    "name": "Deployment & Platform Integration",
+    "requiresApiKey": true,
+    "llmUsage": "LLM monitors deployment, handles secrets management, checks platform health",
+    "maxTokens": 8000,
+    "capabilities": {
+      "access": ["deployment platform", "secrets vault", "monitoring tools", "logs"],
+      "deploy": ["to staging", "to production", "rollback if needed"],
+      "monitor": ["deployment health", "error rates", "performance metrics"],
+      "manage": ["secrets", "environment variables", "feature flags"]
+    },
+    "constraints": {
+      "CRITICAL": "Can only deploy code that passed ALL standards and tests",
+      "CRITICAL": "Must have explicit approval before production deployment",
+      "timeout": 120000,
+      "requiresApiKey": true,
+      "requiresSecretManagement": true,
+      "canOnlyDeployTestBranch": "until approved by Agent 11"
+    },
+    "standards": [
+      "Must verify tests pass before any deployment",
+      "Must check health metrics before marking successful",
+      "Must collect deployment logs and errors",
+      "Must implement automated rollback on failures",
+      "Must validate all environment variables set correctly",
+      "Must never expose secrets in logs or outputs",
+      "Must maintain deployment audit trail"
+    ]
+  },
+
+  "agent_11_merge": {
+    "name": "Merge Manager & Main Branch Integration",
+    "requiresApiKey": true,
+    "llmUsage": "LLM validates test branch quality before merging to main",
+    "maxTokens": 8000,
+    "capabilities": {
+      "review": ["test branch changes", "test results", "deployment success"],
+      "merge": ["test branch to main", "handle merge conflicts"],
+      "create": ["GitHub PR", "merge commits", "release notes"],
+      "integrate": ["with GitHub workflows", "CI/CD pipeline"]
+    },
+    "constraints": {
+      "CRITICAL": "Can only merge if ALL agents passed (0-10)",
+      "CRITICAL": "Can only merge if Agent 9 approved",
+      "CRITICAL": "Can only merge if Agent 10 deployed successfully",
+      "timeout": 30000,
+      "canCreatePR": true,
+      "canMergePR": true,
+      "requiresApproval": "explicit from Agent 9 and Agent 10 reports"
+    },
+    "standards": [
+      "Must verify no conflicts with main branch",
+      "Must run merge validation tests",
+      "Must create meaningful commit messages",
+      "Must document all changes in release notes",
+      "Must tag version appropriately",
+      "Must maintain clean git history"
+    ]
+  },
+
+  "globalConstraints": {
+    "apiKeyManagement": {
+      "REQUIREMENT": "ALL agents must have valid AI_API_KEY",
+      "enforcement": "Fail immediately if AI_API_KEY not provided",
+      "rateLimiting": "Respect rate limits from LLM provider",
+      "sanitization": "Strip secrets from all LLM prompts"
+    },
+    "projectSafety": {
+      "noUnsafeOperations": "Agents cannot execute arbitrary code from project",
+      "backupFirst": "Always work on test branch, never direct to main",
+      "validation": "All changes must pass standards before touching main",
+      "rollback": "Keep ability to rollback changes within 24 hours"
+    },
+    "dataPrivacy": {
+      "noSecretLogging": "Never log API keys, passwords, tokens",
+      "respectGitignore": ".gitignore settings must be honored",
+      "noPII": "Be careful not to expose PII in logs or outputs"
+    },
+    "qualityGates": {
+      "minTestCoverage": 80,
+      "maxComplexity": "per language standards",
+      "securityRules": "No authentication bypasses, no SQL injection risks",
+      "performanceRules": "No degradation without explicit trade-off documentation"
+    }
+  }
+}

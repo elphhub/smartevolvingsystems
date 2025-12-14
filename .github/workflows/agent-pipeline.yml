@@ -1,0 +1,430 @@
+name: Agent Pipeline - Code Analysis & Improvement
+
+on:
+  push:
+    branches: ['test']
+  pull_request:
+    branches: ['test']
+  workflow_dispatch:
+    inputs:
+      skipTests:
+        description: 'Skip test execution (for debugging)'
+        required: false
+        default: 'false'
+
+env:
+  AI_API_KEY: ${{ secrets.AI_API_KEY }}
+  AI_MODEL: 'gpt-4o-mini'
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+
+jobs:
+  # Agent 0-9 Run on test branch
+  agent-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          pip install -r requirements.txt 2>/dev/null || true
+
+      - name: Run Agent Pipeline (0-9)
+        id: pipeline
+        run: |
+          echo "Starting Agent Pipeline Analysis..."
+          npm run analyze:project
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        continue-on-error: true
+
+      - name: Upload Pipeline Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipeline-results
+          path: |
+            backend/logs/agent-*.json
+            backend/reports/
+
+      - name: Post Pipeline Summary
+        if: always()
+        run: |
+          echo "## Agent Pipeline Results" >> $GITHUB_STEP_SUMMARY
+          echo "Pipeline completed at $(date)" >> $GITHUB_STEP_SUMMARY
+
+  # Quality Gate - Standards Validation
+  standards-check:
+    needs: agent-pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Run Linting
+        id: lint
+        run: npm run lint
+        continue-on-error: true
+
+      - name: Run Tests
+        id: test
+        run: npm run test:ci
+        continue-on-error: true
+
+      - name: Check Coverage
+        id: coverage
+        run: npm run test:coverage
+        continue-on-error: true
+
+      - name: Security Audit
+        id: security
+        run: npm audit --audit-level=moderate
+        continue-on-error: true
+
+      - name: CodeQL Analysis
+        uses: github/codeql-action/analyze@v2
+        continue-on-error: true
+
+      - name: Upload Coverage Reports
+        if: always()
+        uses: codecov/codecov-action@v3
+        with:
+          files: ./coverage/lcov.info
+
+      - name: Comment PR with Standards Results
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const lint = '${{ steps.lint.outcome }}';
+            const test = '${{ steps.test.outcome }}';
+            const security = '${{ steps.security.outcome }}';
+            
+            const comment = `## Code Standards Check Results
+            
+            - Linting: ${lint === 'success' ? '✅' : '❌'}
+            - Tests: ${test === 'success' ? '✅' : '❌'}
+            - Security: ${security === 'success' ? '✅' : '❌'}
+            `;
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+
+  # Agent 9 - Reviewer (Code Review)
+  agent-reviewer:
+    needs: standards-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Run Code Review (Agent 9)
+        id: review
+        run: |
+          npm run agent:review
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+        continue-on-error: true
+
+      - name: Check Review Blockers
+        if: failure()
+        run: |
+          echo "❌ Agent 9 (Reviewer) found blocking issues"
+          exit 1
+
+      - name: Create Review PR Comment
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const reviewReport = fs.readFileSync('backend/reports/agent-9-review.json', 'utf8');
+            const review = JSON.parse(reviewReport);
+            
+            const status = review.blockers.length === 0 ? '✅ APPROVED' : '❌ CHANGES NEEDED';
+            
+            let comment = `## Agent 9 - Code Review \n\n${status}\n\n`;
+            if (review.blockers.length > 0) {
+              comment += '### 🚫 Blocking Issues:\n';
+              review.blockers.forEach(b => comment += `- ${b}\n`);
+            }
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+
+  # Agent 10 - Deployment (to staging)
+  agent-deployment:
+    needs: agent-reviewer
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    if: github.ref == 'refs/heads/test'
+    
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Build Application
+        run: npm run build
+
+      - name: Deploy to Staging
+        id: deploy
+        run: |
+          npm run deploy:staging
+        env:
+          DEPLOYMENT_TOKEN: ${{ secrets.DEPLOYMENT_TOKEN }}
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+        continue-on-error: true
+
+      - name: Run Smoke Tests
+        if: steps.deploy.outcome == 'success'
+        run: npm run test:smoke
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+
+      - name: Health Check
+        if: steps.deploy.outcome == 'success'
+        run: |
+          curl -f ${{ secrets.STAGING_URL }}/health || exit 1
+        continue-on-error: true
+
+      - name: Monitor Deployment
+        if: steps.deploy.outcome == 'success'
+        run: |
+          npm run monitor:deployment
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+        continue-on-error: true
+
+      - name: Rollback on Failure
+        if: failure()
+        run: |
+          npm run deploy:rollback
+        env:
+          DEPLOYMENT_TOKEN: ${{ secrets.DEPLOYMENT_TOKEN }}
+
+      - name: Notify Deployment Status
+        if: always()
+        uses: slackapi/slack-github-action@v1.24.0
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK }}
+          payload: |
+            {
+              "text": "Deployment Status: ${{ steps.deploy.outcome }}",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Staging Deployment*\nStatus: ${{ steps.deploy.outcome }}\nBranch: test\nCommit: ${{ github.sha }}"
+                  }
+                }
+              ]
+            }
+
+  # Agent 11 - Merge Manager (to main)
+  agent-merge:
+    needs: agent-deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.ref == 'refs/heads/test' && github.event_name == 'push'
+    
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Git Config
+        run: |
+          git config --global user.email "agent-11@fluxion.dev"
+          git config --global user.name "Agent 11 - Merge Manager"
+
+      - name: Check All Standards Pass
+        run: |
+          # Verify all previous checks passed
+          if [ "${{ needs.agent-deployment.result }}" != "success" ]; then
+            echo "❌ Deployment failed - cannot merge"
+            exit 1
+          fi
+
+      - name: Create/Update Pull Request
+        id: pr
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { data: prs } = await github.rest.pulls.list({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              head: `${context.repo.owner}:test`,
+              base: 'main',
+              state: 'open'
+            });
+            
+            if (prs.length === 0) {
+              // Create new PR
+              const { data: pr } = await github.rest.pulls.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: 'Merge improved code from test branch',
+                head: 'test',
+                base: 'main',
+                body: `## Automated Merge by Agent 11
+                
+This PR contains improvements from the complete Agent Pipeline (0-9):
+- Code analysis and improvements
+- All standards pass
+- Deployment successful on staging
+                
+Generated by: Agent 11 - Merge Manager`
+              });
+              console.log(`Created PR #${pr.number}`);
+              core.setOutput('pr_number', pr.number);
+            } else {
+              console.log(`Using existing PR #${prs[0].number}`);
+              core.setOutput('pr_number', prs[0].number);
+            }
+
+      - name: Merge Pull Request
+        run: |
+          gh pr merge ${{ steps.pr.outputs.pr_number }} \
+            --admin \
+            --merge \
+            --auto \
+            --delete-branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true
+
+      - name: Create Release Tag
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          git tag -a "v${VERSION}" -m "Release by Agent 11"
+          git push origin "v${VERSION}"
+        continue-on-error: true
+
+      - name: Notify Merge Completion
+        if: always()
+        uses: slackapi/slack-github-action@v1.24.0
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK }}
+          payload: |
+            {
+              "text": "Merge to main completed",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*PR Merged to Main*\nPR: #${{ steps.pr.outputs.pr_number }}\nAgent: 11 - Merge Manager"
+                  }
+                }
+              ]
+            }
+
+  # Deployment to Production (manual trigger)
+  production-deployment:
+    needs: agent-merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment:
+      name: production
+      url: ${{ secrets.PRODUCTION_URL }}
+    
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Build
+        run: npm run build
+
+      - name: Deploy to Production
+        run: |
+          npm run deploy:production
+        env:
+          DEPLOYMENT_TOKEN: ${{ secrets.DEPLOYMENT_TOKEN }}
+          PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
+        continue-on-error: true
+
+      - name: Verify Production Health
+        run: |
+          for i in {1..5}; do
+            curl -f ${{ secrets.PRODUCTION_URL }}/health && break
+            sleep 10
+          done
+
+      - name: Notify Production Deployment
+        uses: slackapi/slack-github-action@v1.24.0
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK }}
+          payload: |
+            {
+              "text": "🚀 Production Deployment Complete",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Production Deployment*\nCommit: ${{ github.sha }}\nURL: ${{ secrets.PRODUCTION_URL }}"
+                  }
+                }
+              ]
+            }

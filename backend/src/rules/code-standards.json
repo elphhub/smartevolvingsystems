@@ -1,0 +1,312 @@
+{
+  "version": "1.0.0",
+  "description": "Code standards and quality gates that ALL improvements must pass",
+  "enforceAt": "Agent 9 (Reviewer) and Agent 10 (Deployment) - BLOCKING",
+
+  "codeQuality": {
+    "linting": {
+      "description": "All code must pass linting without errors",
+      "requirement": "mandatory",
+      "byLanguage": {
+        "javascript": "eslint with project config",
+        "typescript": "eslint with TypeScript support",
+        "python": "pylint/flake8",
+        "java": "checkstyle",
+        "go": "golint",
+        "ruby": "rubocop"
+      },
+      "blocking": true
+    },
+    "formatting": {
+      "description": "All code must match project formatting standards",
+      "requirement": "mandatory",
+      "tools": ["prettier (JS/TS)", "black (Python)", "gofmt (Go)", "autopep8 (Python)"],
+      "blocking": true
+    },
+    "complexity": {
+      "description": "Cyclomatic complexity limits to ensure maintainability",
+      "requirement": "mandatory",
+      "limits": {
+        "functionComplexity": 10,
+        "classComplexity": 20,
+        "fileComplexity": 50
+      },
+      "blocking": true
+    }
+  },
+
+  "testing": {
+    "unitTests": {
+      "description": "All code changes must have unit test coverage",
+      "requirement": "mandatory",
+      "minimumCoverage": 80,
+      "blocking": true,
+      "rules": [
+        "Every public function must have tests",
+        "Every conditional branch must be tested",
+        "Happy path and error cases must be tested",
+        "Tests must be maintainable and clear"
+      ]
+    },
+    "integration": {
+      "description": "If code interacts with external systems, integration tests required",
+      "requirement": "conditional",
+      "applies": "when code touches database, APIs, file system, network",
+      "blocking": true
+    },
+    "testQuality": {
+      "description": "Tests must be robust and not flaky",
+      "requirement": "mandatory",
+      "rules": [
+        "Tests must pass consistently (run 3x to verify)",
+        "No sleep() or arbitrary waits in tests",
+        "Use proper mocking for external dependencies",
+        "Tests must be independent (order-independent)"
+      ],
+      "blocking": true
+    }
+  },
+
+  "security": {
+    "authentication": {
+      "requirement": "mandatory",
+      "blocking": true,
+      "rules": [
+        "No hardcoded credentials",
+        "No credentials in environment variables in code",
+        "No basic auth without HTTPS",
+        "Password must be hashed (bcrypt/scrypt/Argon2)",
+        "No direct password comparison"
+      ]
+    },
+    "dataValidation": {
+      "requirement": "mandatory",
+      "blocking": true,
+      "rules": [
+        "All user input must be validated",
+        "Whitelist validation preferred over blacklist",
+        "No eval() or dynamic code execution from user input",
+        "SQL must use parameterized queries (no concatenation)",
+        "Command execution must use array form (no shell strings)"
+      ]
+    },
+    "errorHandling": {
+      "requirement": "mandatory",
+      "blocking": true,
+      "rules": [
+        "Never expose stack traces to users",
+        "Errors must not contain sensitive data",
+        "All exceptions must be caught and logged",
+        "Error messages must be meaningful for debugging"
+      ]
+    },
+    "dependencies": {
+      "requirement": "mandatory",
+      "blocking": true,
+      "rules": [
+        "No packages with known vulnerabilities",
+        "Only add dependencies when absolutely necessary",
+        "Prefer popular, well-maintained packages",
+        "Document why each dependency is needed"
+      ]
+    }
+  },
+
+  "performance": {
+    "benchmarking": {
+      "requirement": "conditional",
+      "applies": "when code changes performance-critical paths",
+      "blocking": true,
+      "rules": [
+        "Changes must not degrade performance >10%",
+        "Benchmark before/after with realistic data",
+        "Document any performance trade-offs explicitly"
+      ]
+    },
+    "scalability": {
+      "requirement": "conditional",
+      "applies": "when code handles user data or resources",
+      "blocking": true,
+      "rules": [
+        "No unbounded loops or memory allocation",
+        "Database queries must have limits",
+        "Caching strategy documented for expensive ops",
+        "Consider scalability with 10x data volume"
+      ]
+    }
+  },
+
+  "compatibility": {
+    "backwardCompatibility": {
+      "requirement": "mandatory",
+      "blocking": true,
+      "rules": [
+        "No breaking changes to public APIs",
+        "Data migration path must be documented",
+        "Deprecated functions must be supported for 2+ versions",
+        "Database schema changes must be backward compatible"
+      ],
+      "exception": "Only with explicit version major bump and migration guide"
+    },
+    "nodeVersions": {
+      "requirement": "if Node.js project",
+      "blocking": true,
+      "must_support": "All versions in package.json engines"
+    },
+    "browserSupport": {
+      "requirement": "if frontend code",
+      "blocking": true,
+      "must_support": "All browsers in .browserslistrc"
+    }
+  },
+
+  "documentation": {
+    "comments": {
+      "requirement": "mandatory",
+      "blocking": false,
+      "rules": [
+        "Complex logic must have comments explaining WHY",
+        "Public APIs must have JSDoc/docstring",
+        "Non-obvious code must be explained",
+        "Why decisions, not what code does"
+      ]
+    },
+    "changeLogs": {
+      "requirement": "mandatory",
+      "blocking": true,
+      "rules": [
+        "CHANGELOG.md must be updated",
+        "Changes must be user-friendly descriptions",
+        "Breaking changes must be clearly marked"
+      ]
+    },
+    "migration": {
+      "requirement": "conditional",
+      "applies": "if changes require user actions",
+      "blocking": true,
+      "rules": [
+        "Migration guide must be clear",
+        "Provide examples for common use cases",
+        "Document any breaking changes",
+        "Provide rollback instructions"
+      ]
+    }
+  },
+
+  "git": {
+    "commits": {
+      "requirement": "mandatory",
+      "blocking": false,
+      "rules": [
+        "Commit messages must be descriptive",
+        "Format: 'type(scope): description'",
+        "One logical change per commit",
+        "Reference relevant issues/PRs"
+      ]
+    },
+    "branches": {
+      "requirement": "mandatory",
+      "blocking": true,
+      "rules": [
+        "All changes on 'test' branch first",
+        "Never commit directly to 'main'",
+        "Merge only via PR after all checks pass",
+        "Keep branches up-to-date with main"
+      ]
+    }
+  },
+
+  "deployment": {
+    "preDeployment": {
+      "requirement": "mandatory",
+      "blocking": true,
+      "checks": [
+        "All tests pass",
+        "All linting passes",
+        "All security checks pass",
+        "Code coverage is adequate",
+        "No unresolved comments in review",
+        "Agent 9 (Reviewer) explicitly approved",
+        "Agent 10 (Deployment) confirmed test deployment successful"
+      ]
+    },
+    "postDeployment": {
+      "requirement": "mandatory",
+      "blocking": false,
+      "monitoring": [
+        "Error rates within normal range",
+        "Response times not degraded",
+        "Resource usage as expected",
+        "No spike in logs",
+        "User-facing features working"
+      ],
+      "failureResponse": [
+        "Immediate rollback triggered",
+        "Alert team",
+        "Investigate root cause",
+        "Post-mortem documentation"
+      ]
+    }
+  },
+
+  "blockers": {
+    "mustBlock": [
+      "Linting errors",
+      "Test failures",
+      "Security vulnerabilities",
+      "Hardcoded secrets",
+      "Test coverage below 80%",
+      "Breaking changes without major version bump",
+      "No backward compatibility plan"
+    ],
+    "shouldBlock": [
+      "Performance degradation >10%",
+      "Complexity violations",
+      "Missing documentation",
+      "Unresolved review comments"
+    ],
+    "canWarn": [
+      "Complex code with good explanation",
+      "Performance trade-off with justification",
+      "Dependency update for functionality"
+    ]
+  },
+
+  "agentResponsibilities": {
+    "agent_8_codemod": {
+      "MUST": [
+        "Write code that passes ALL standards",
+        "Generate tests that pass",
+        "Commit to test branch only",
+        "Follow project code style exactly",
+        "Never skip standards for speed"
+      ]
+    },
+    "agent_9_reviewer": {
+      "MUST": [
+        "Check all standards before approving",
+        "Block if ANY 'mustBlock' item found",
+        "Generate detailed review report",
+        "Only give thumbs-up after comprehensive review"
+      ]
+    },
+    "agent_10_deployment": {
+      "MUST": [
+        "Only deploy if Agent 9 approved",
+        "Verify all tests pass",
+        "Monitor deployment health",
+        "Rollback if any issues detected",
+        "Keep secrets secure - never log them"
+      ]
+    },
+    "agent_11_merge": {
+      "MUST": [
+        "Only merge if Agent 10 successful",
+        "Only merge if Agent 9 approved",
+        "Verify no conflicts with main",
+        "Update version and release notes",
+        "Create meaningful commit message"
+      ]
+    }
+  }
+}
